@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register — BigMart Analytics</title>
+<link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cabinet Grotesk',system-ui;background:#f8fafc;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px 20px}
+.card{background:white;border:1px solid #e2e8f0;border-radius:16px;padding:40px;width:100%;max-width:400px;box-shadow:0 4px 24px rgba(0,0,0,0.08)}
+.logo{display:flex;align-items:center;gap:8px;margin-bottom:28px}
+.logo-icon{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#2563eb,#4f46e5);display:flex;align-items:center;justify-content:center;font-size:17px}
+.logo-name{font-size:17px;font-weight:800;letter-spacing:-0.3px}
+h1{font-size:24px;font-weight:800;letter-spacing:-0.5px;color:#0f172a;margin-bottom:6px}
+.sub{font-size:14px;color:#64748b;margin-bottom:24px}
+.form-group{margin-bottom:14px}
+.form-label{display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:5px}
+.form-input{width:100%;padding:9px 13px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;color:#0f172a;font-family:'Cabinet Grotesk',system-ui;transition:all 0.15s;outline:none;background:#f8fafc}
+.form-input:focus{border-color:#3b82f6;background:white;box-shadow:0 0 0 3px rgba(59,130,246,0.12)}
+.form-input::placeholder{color:#94a3b8}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{width:100%;padding:11px;border-radius:8px;font-size:15px;font-weight:700;background:linear-gradient(135deg,#2563eb,#4f46e5);color:white;border:none;cursor:pointer;font-family:'Cabinet Grotesk',system-ui;transition:all 0.2s;margin-top:6px}
+.btn:hover{opacity:0.92;transform:translateY(-1px);box-shadow:0 6px 16px rgba(37,99,235,0.35)}
+.link-row{font-size:14px;color:#64748b;text-align:center;margin-top:18px}
+.link-row a{color:#2563eb;font-weight:600;text-decoration:none}
+.alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca;padding:10px 13px;border-radius:8px;font-size:13px;margin-bottom:14px}
+.hint{font-size:11px;color:#94a3b8;margin-top:3px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">🏪</div>
+    <span class="logo-name">BigMart Analytics</span>
+  </div>
+  <h1>Create account</h1>
+  <p class="sub">Get free access to the sales intelligence platform</p>
+
+  {% if messages %}{% for msg in messages %}<div class="alert-error">⚠ {{ msg }}</div>{% endfor %}{% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-group">
+      <label class="form-label">Username</label>
+      <input class="form-input" type="text" name="username" placeholder="Choose a username" required autofocus>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" type="email" name="email" placeholder="your@email.com">
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" name="password" placeholder="Min 6 chars" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm</label>
+        <input class="form-input" type="password" name="password2" placeholder="Repeat" required>
+      </div>
+    </div>
+    <button type="submit" class="btn">Create Account →</button>
+  </form>
+  <div class="link-row">Already have an account? <a href="/login/">Sign in</a></div>
+  <div class="link-row" style="margin-top:8px;font-size:12px"><a href="/" style="color:#94a3b8">← Back to home</a></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,68 @@
+{% extends "sales/base.html" %}
+{% block title %}EDA Analysis — BigMart{% endblock %}
+{% block body %}
+<div class="app-shell">
+  {% include "sales/sidebar.html" with active="analysis" %}
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Exploratory Data Analysis</div>
+      <span class="badge badge-blue">Auto-generated from DataSet.csv</span>
+    </div>
+    <div class="page-content">
+
+      {% if not plots %}
+      <div class="card">
+        <div class="card-body" style="text-align:center;padding:60px;color:#94a3b8">
+          <div style="font-size:48px;margin-bottom:16px">📊</div>
+          <div style="font-size:16px;font-weight:600;color:#334155;margin-bottom:8px">No plots found</div>
+          <div style="font-size:14px;margin-bottom:20px">Run the ML training script to generate EDA charts.</div>
+          <code style="background:#f1f5f9;padding:8px 14px;border-radius:6px;font-size:13px">python ml/train_models.py</code>
+        </div>
+      </div>
+      {% else %}
+      <div class="grid-2">
+        {% for plot in plots %}
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              {% if plot == "sales_distribution" %}Sales Distribution
+              {% elif plot == "sales_by_outlet" %}Sales by Store
+              {% elif plot == "correlation_matrix" %}Correlation Matrix
+              {% elif plot == "item_type_sales" %}Item Type Sales
+              {% elif plot == "mrp_vs_sales" %}MRP vs Sales
+              {% else %}{{ plot }}{% endif %}
+            </div>
+          </div>
+          <div class="card-body" style="padding:12px">
+            <img id="plot-{{ plot }}"
+                 src=""
+                 alt="{{ plot }}"
+                 style="width:100%;border-radius:8px;min-height:200px;background:#f8fafc;display:block"
+                 onerror="this.style.opacity='0.3'">
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+var plots = {{ plots_json|safe }};
+plots.forEach(function(plot) {
+  fetch('/api/eda/plot/' + plot + '/')
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d.image) {
+        var img = document.getElementById('plot-' + plot);
+        if (img) img.src = 'data:image/png;base64,' + d.image;
+      }
+    })
+    .catch(function(e) { console.log('Could not load plot:', plot); });
+});
+</script>
+{% endblock %}

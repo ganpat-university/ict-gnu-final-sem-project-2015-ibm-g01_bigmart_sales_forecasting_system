@@ -1,0 +1,292 @@
+{% comment %}============ STORES PAGE ============{% endcomment %}
+{% if page == "stores" %}
+{% extends "sales/base.html" %}
+{% block title %}Stores — BigMart{% endblock %}
+{% block body %}
+<div class="app-shell">
+  {% include "sales/sidebar.html" with active="stores" %}
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Store Analytics</div>
+      <div class="topbar-right">
+        <span style="font-size:13px;color:#64748b">10 retail stores · 3 location tiers</span>
+      </div>
+    </div>
+    <div class="page-content">
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Revenue by Store</div><span class="badge badge-blue">Total ₹</span></div>
+          <div class="card-body"><div style="height:260px"><canvas id="storeRevChart"></canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Store Type Distribution</div></div>
+          <div class="card-body"><div style="height:260px"><canvas id="storeTypePie"></canvas></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">All Stores — Detailed Performance</div></div>
+        <div class="card-body" style="padding:0">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rank</th><th>Store ID</th><th>Type</th><th>Size</th>
+                  <th>Location</th><th>Est. Year</th><th>Avg Sales</th>
+                  <th>Total Revenue</th><th>Records</th>
+                </tr>
+              </thead>
+              <tbody id="stores-tbody">
+                <tr><td colspan="9" style="text-align:center;padding:40px"><div class="loading-center"><div class="spinner"></div></div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const COLORS = ['#3b82f6','#6366f1','#22c55e','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#84cc16','#f97316','#ec4899'];
+let stores = [];
+
+async function loadStores() {
+  try {
+    const r = await fetch('/api/analytics/stores/');
+    const d = await r.json();
+    stores = d.stores || [];
+  } catch(e) {
+    stores = [
+      {outlet_identifier:'OUT027',outlet_type:'Supermarket Type3',outlet_size:'Medium',outlet_location_type:'Tier 3',establishment_year:1985,avg_sales:3554.94,total_sales:9616344,num_records:2705},
+      {outlet_identifier:'OUT035',outlet_type:'Supermarket Type1',outlet_size:'Small',outlet_location_type:'Tier 2',establishment_year:2004,avg_sales:2438.84,total_sales:5085882,num_records:2085},
+      {outlet_identifier:'OUT049',outlet_type:'Supermarket Type1',outlet_size:'Medium',outlet_location_type:'Tier 1',establishment_year:1999,avg_sales:2314.58,total_sales:4963684,num_records:2145},
+      {outlet_identifier:'OUT046',outlet_type:'Supermarket Type1',outlet_size:'Small',outlet_location_type:'Tier 1',establishment_year:1997,avg_sales:2313.60,total_sales:4935699,num_records:2133},
+      {outlet_identifier:'OUT045',outlet_type:'Supermarket Type1',outlet_size:'High',outlet_location_type:'Tier 2',establishment_year:2002,avg_sales:2202.91,total_sales:4712424,num_records:2140},
+      {outlet_identifier:'OUT017',outlet_type:'Supermarket Type1',outlet_size:'Medium',outlet_location_type:'Tier 3',establishment_year:2007,avg_sales:2086.01,total_sales:4457963,num_records:2137},
+      {outlet_identifier:'OUT013',outlet_type:'Supermarket Type2',outlet_size:'High',outlet_location_type:'Tier 3',establishment_year:1987,avg_sales:2013.18,total_sales:4324349,num_records:2148},
+      {outlet_identifier:'OUT018',outlet_type:'Supermarket Type2',outlet_size:'Medium',outlet_location_type:'Tier 3',establishment_year:2009,avg_sales:1867.90,total_sales:3933231,num_records:2106},
+      {outlet_identifier:'OUT010',outlet_type:'Grocery Store',outlet_size:'Small',outlet_location_type:'Tier 3',establishment_year:1998,avg_sales:339.83,total_sales:188340,num_records:555},
+      {outlet_identifier:'OUT019',outlet_type:'Grocery Store',outlet_size:'Small',outlet_location_type:'Tier 1',establishment_year:1985,avg_sales:339.83,total_sales:184986,num_records:544},
+    ];
+  }
+  renderStores();
+}
+
+function renderStores() {
+  const sorted = [...stores].sort((a,b)=>b.total_sales-a.total_sales);
+  const RANK = ['🥇','🥈','🥉'];
+
+  // Table
+  const tbody = document.getElementById('stores-tbody');
+  tbody.innerHTML = sorted.map((s,i)=>`
+    <tr>
+      <td><span style="font-weight:700;font-size:16px">${RANK[i]||'#'+(i+1)}</span></td>
+      <td><span style="font-family:'JetBrains Mono';font-weight:700;color:#2563eb">${s.outlet_identifier}</span></td>
+      <td><span class="badge ${s.outlet_type.includes('Type3')?'badge-blue':s.outlet_type.includes('Grocery')?'badge-green':'badge-gray'}">${s.outlet_type}</span></td>
+      <td>${s.outlet_size||'—'}</td>
+      <td>${s.outlet_location_type}</td>
+      <td style="font-family:'JetBrains Mono'">${s.establishment_year}</td>
+      <td style="font-weight:700;color:#334155">₹${Math.round(s.avg_sales).toLocaleString('en-IN')}</td>
+      <td style="font-weight:700;color:#2563eb">₹${(s.total_sales/1e6).toFixed(2)}M</td>
+      <td style="font-family:'JetBrains Mono';color:#64748b">${(s.num_records||0).toLocaleString()}</td>
+    </tr>`).join('');
+
+  // Bar chart
+  const c1 = new Chart(document.getElementById('storeRevChart').getContext('2d'), {
+    type:'bar',
+    data:{labels:sorted.map(s=>s.outlet_identifier),datasets:[{data:sorted.map(s=>Math.round(s.total_sales/1000)),backgroundColor:sorted.map((_,i)=>COLORS[i%COLORS.length]),borderRadius:5,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:700},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'₹'+c.raw.toLocaleString()+'K'}}},scales:{x:{ticks:{font:{family:'JetBrains Mono',size:9},color:'#94a3b8'},grid:{display:false}},y:{ticks:{font:{family:'JetBrains Mono',size:9},color:'#94a3b8',callback:v=>v+'K'},grid:{color:'#f1f5f9'}}}}
+  });
+
+  // Pie
+  const typeCounts = {};
+  stores.forEach(s=>{ typeCounts[s.outlet_type]=(typeCounts[s.outlet_type]||0)+1; });
+  const c2 = new Chart(document.getElementById('storeTypePie').getContext('2d'), {
+    type:'doughnut',
+    data:{labels:Object.keys(typeCounts),datasets:[{data:Object.values(typeCounts),backgroundColor:COLORS,borderWidth:2,borderColor:'white',hoverOffset:8}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{family:'JetBrains Mono',size:11},color:'#64748b'}}}}
+  });
+}
+loadStores();
+</script>
+{% endblock %}
+{% endif %}
+
+
+{% comment %}============ MODELS PAGE ============{% endcomment %}
+{% if page == "models" %}
+{% extends "sales/base.html" %}
+{% block title %}ML Models — BigMart{% endblock %}
+{% block body %}
+<div class="app-shell">
+  {% include "sales/sidebar.html" with active="models" %}
+  <div class="main-content">
+    <div class="topbar"><div class="topbar-title">ML Model Performance</div></div>
+    <div class="page-content">
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-header"><div class="card-title">R² Score Comparison</div><span class="badge badge-blue">Higher = Better</span></div>
+          <div class="card-body"><div style="height:300px"><canvas id="r2Chart"></canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">RMSE Comparison</div><span class="badge badge-amber">Lower = Better</span></div>
+          <div class="card-body"><div style="height:300px"><canvas id="rmseChart"></canvas></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">All Model Metrics</div><span class="badge badge-green">{{ results|length }} models trained</span></div>
+        <div class="card-body" style="padding:0">
+          <div class="table-wrap">
+            <table id="model-table">
+              <thead><tr><th>Model</th><th>R² Score</th><th>RMSE</th><th>MAE</th><th>R² Bar</th><th>Status</th></tr></thead>
+              <tbody id="model-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const raw = {{ results|safe }};
+const entries = Object.entries(raw).sort((a,b)=>b[1].r2-a[1].r2);
+const best = entries[0][0];
+const COLORS = ['#3b82f6','#6366f1','#22c55e','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#84cc16','#f97316','#ec4899','#14b8a6'];
+
+// Table
+const tbody = document.getElementById('model-tbody');
+tbody.innerHTML = entries.map(([name,m],i)=>`
+  <tr>
+    <td style="font-weight:700">${name===best?'⭐ ':i===1?'🥈 ':i===2?'🥉 ':''}<span style="font-family:'JetBrains Mono'">${name}</span></td>
+    <td style="font-weight:800;color:${name===best?'#2563eb':'#334155'}">${m.r2.toFixed(4)}</td>
+    <td style="font-family:'JetBrains Mono'">${m.rmse.toFixed(2)}</td>
+    <td style="font-family:'JetBrains Mono'">${m.mae.toFixed(2)}</td>
+    <td style="min-width:140px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <div style="flex:1;height:6px;background:#f1f5f9;border-radius:3px;overflow:hidden">
+          <div style="width:${(m.r2/entries[0][1].r2*100).toFixed(1)}%;height:100%;background:${name===best?'#2563eb':'#93c5fd'};border-radius:3px;transition:width 1s ease"></div>
+        </div>
+        <span style="font-size:11px;color:#94a3b8;font-family:'JetBrains Mono'">${(m.r2*100).toFixed(1)}%</span>
+      </div>
+    </td>
+    <td><span class="badge ${name===best?'badge-blue':i<3?'badge-green':'badge-gray'}">${name===best?'BEST':i<3?'Top 3':'Available'}</span></td>
+  </tr>`).join('');
+
+// R² Chart
+new Chart(document.getElementById('r2Chart').getContext('2d'),{
+  type:'bar',
+  data:{labels:entries.map(e=>e[0].replace('Regression','Reg.')),datasets:[{data:entries.map(e=>e[1].r2),backgroundColor:entries.map((e,i)=>e[0]===best?'#2563eb':COLORS[i]),borderRadius:6,borderSkipped:false}]},
+  options:{responsive:true,maintainAspectRatio:false,animation:{duration:800},plugins:{legend:{display:false}},scales:{x:{ticks:{font:{family:'JetBrains Mono',size:9},color:'#94a3b8',maxRotation:30},grid:{display:false}},y:{ticks:{font:{family:'JetBrains Mono',size:9},color:'#94a3b8'},grid:{color:'#f1f5f9'},min:0.4,max:0.7}}}
+});
+
+// RMSE Chart
+new Chart(document.getElementById('rmseChart').getContext('2d'),{
+  type:'bar',
+  data:{labels:entries.map(e=>e[0].replace('Regression','Reg.')),datasets:[{data:entries.map(e=>e[1].rmse),backgroundColor:entries.map((_,i)=>COLORS[i]),borderRadius:6,borderSkipped:false}]},
+  options:{responsive:true,maintainAspectRatio:false,animation:{duration:800},plugins:{legend:{display:false}},scales:{x:{ticks:{font:{family:'JetBrains Mono',size:9},color:'#94a3b8',maxRotation:30},grid:{display:false}},y:{ticks:{font:{family:'JetBrains Mono',size:9},color:'#94a3b8'},grid:{color:'#f1f5f9'}}}}
+});
+</script>
+{% endblock %}
+{% endif %}
+
+
+{% comment %}============ ANALYSIS PAGE ============{% endcomment %}
+{% if page == "analysis" %}
+{% extends "sales/base.html" %}
+{% block title %}EDA Analysis — BigMart{% endblock %}
+{% block body %}
+<div class="app-shell">
+  {% include "sales/sidebar.html" with active="analysis" %}
+  <div class="main-content">
+    <div class="topbar"><div class="topbar-title">Exploratory Data Analysis</div><span class="badge badge-blue">Auto-generated from DataSet.csv</span></div>
+    <div class="page-content">
+      <div class="grid-2">
+        {% for plot in plots %}
+        <div class="card">
+          <div class="card-header"><div class="card-title">{{ plot|title|replace:"_":" " }}</div></div>
+          <div class="card-body" style="padding:12px">
+            <img id="plot-{{ plot }}" src="" alt="{{ plot }}" style="width:100%;border-radius:8px;min-height:200px;background:#f8fafc"
+              onerror="this.style.display='none'">
+          </div>
+        </div>
+        {% empty %}
+        <div class="card" style="grid-column:1/-1">
+          <div class="card-body" style="text-align:center;padding:60px;color:#94a3b8">
+            Run <code>python3 ml/train_models.py</code> to generate EDA plots
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+{% for plot in plots %}
+fetch('/api/eda/plot/{{ plot }}/').then(r=>r.json()).then(d=>{
+  if(d.image) document.getElementById('plot-{{ plot }}').src='data:image/png;base64,'+d.image;
+});
+{% endfor %}
+</script>
+{% endblock %}
+{% endif %}
+
+
+{% comment %}============ HISTORY PAGE ============{% endcomment %}
+{% if page == "history" %}
+{% extends "sales/base.html" %}
+{% block title %}Prediction History — BigMart{% endblock %}
+{% block body %}
+<div class="app-shell">
+  {% include "sales/sidebar.html" with active="history" %}
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Prediction History</div>
+      <div style="font-size:13px;color:#64748b">All predictions by {{ request.user.username }} — saved in SQLite</div>
+    </div>
+    <div class="page-content">
+      <div class="card">
+        <div class="card-body" style="padding:0">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Date &amp; Time</th><th>Item</th><th>Item Type</th><th>Outlet</th><th>MRP</th><th>Model</th><th>Predicted Sales</th></tr></thead>
+              <tbody>
+                {% for log in logs %}
+                <tr>
+                  <td style="color:#94a3b8;font-family:'JetBrains Mono';font-size:12px">{{ log.id }}</td>
+                  <td style="font-family:'JetBrains Mono';font-size:12px;color:#64748b">{{ log.created_at|date:"d M Y, H:i" }}</td>
+                  <td style="font-family:'JetBrains Mono';font-weight:600">{{ log.item_identifier|default:"—" }}</td>
+                  <td>{{ log.item_type }}</td>
+                  <td style="font-family:'JetBrains Mono'">{{ log.outlet_identifier }}</td>
+                  <td style="font-family:'JetBrains Mono'">₹{{ log.item_mrp|floatformat:2 }}</td>
+                  <td><span class="badge badge-blue">{{ log.model_used }}</span></td>
+                  <td style="font-weight:800;color:#2563eb;font-size:16px">₹{{ log.predicted_sales|floatformat:0 }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="8" style="text-align:center;padding:60px;color:#94a3b8">
+                    No predictions yet. <a href="/predict/" style="color:#3b82f6">Make your first prediction →</a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% if logs %}
+        <div class="card-footer" style="font-size:13px;color:#64748b">
+          Showing {{ logs|length }} prediction{% if logs|length != 1 %}s{% endif %} · All stored in SQLite database
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% endif %}

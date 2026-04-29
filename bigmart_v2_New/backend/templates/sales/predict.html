@@ -1,0 +1,407 @@
+{% extends "sales/base.html" %}
+{% block title %}Predict Sales — BigMart{% endblock %}
+
+{% block extra_style %}
+.pred-layout { display: grid; grid-template-columns: 1fr 360px; gap: 20px; }
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.result-box { background: linear-gradient(135deg, #eff6ff, #eef2ff); border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 28px; text-align: center; margin-bottom: 16px; transition: all 0.3s ease; }
+.result-box.active { border-color: #3b82f6; box-shadow: 0 8px 24px rgba(37, 99, 235, 0.2); }
+.result-label { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #3b82f6; font-family: var(--mono); margin-bottom: 8px; }
+.result-value { font-size: 52px; font-weight: 900; letter-spacing: -2.5px; color: #1d4ed8; line-height: 1; transition: all 0.3s ease; }
+.result-value.updating { opacity: 0.5; transform: scale(0.95); }
+.result-unit { font-size: 14px; color: #64748b; margin-top: 6px; }
+.meta-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; background: white; border: 1px solid #f1f5f9; border-radius: 8px; margin-bottom: 8px; }
+.meta-key { font-size: 12px; color: #94a3b8; font-family: var(--mono); }
+.meta-val { font-size: 13px; font-weight: 700; color: #334155; }
+.form-error { border: 2px solid #ef4444 !important; }
+.error-message { color: #ef4444; font-size: 12px; margin-top: 4px; font-weight: 600; }
+.confidence-high { color: #16a34a !important; }
+.confidence-med { color: #22c55e !important; }
+.confidence-low { color: #f59e0b !important; }
+.prediction-info { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 12px; margin-bottom: 16px; font-size: 13px; line-height: 1.6; color: #0c4a6e; }
+.prediction-info strong { color: #075985; }
+.simple-mode .advanced-only { display: none !important; }
+.mode-toggle-container { display: flex; gap: 8px; background: #f1f5f9; padding: 4px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #e2e8f0; width: fit-content; }
+.mode-btn { border: none; background: transparent; padding: 6px 12px; font-size: 12px; font-weight: 600; border-radius: 6px; cursor: pointer; color: #64748b; transition: all 0.2s; }
+.mode-btn.active { background: white; color: #2563eb; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+@media (max-width: 1024px) {
+  .pred-layout { grid-template-columns: 1fr; }
+}
+{% endblock %}
+
+{% block body %}
+<div class="app-shell">
+  {% include "sales/sidebar.html" with active="predict" %}
+  <div class="main-content">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Sales Prediction Engine</div>
+        <div style="font-size:12px;color:#64748b;margin-top:2px">Enter product + store details to forecast sales revenue</div>
+      </div>
+      <div class="topbar-right">
+        <a href="/history/" class="btn btn-outline btn-sm">View History</a>
+      </div>
+    </div>
+    <div class="page-content">
+      
+      <!-- Info Banner -->
+      <div class="prediction-info">
+        <strong>🎯 How It Works:</strong> Our ML models analyze 27 engineered features including item attributes, outlet characteristics, and interaction terms to predict sales. The system uses ensemble methods for optimal accuracy.
+      </div>
+
+      <div class="pred-layout">
+
+        <!-- LEFT: Form -->
+        <div class="card simple-mode" id="prediction-card">
+          <div class="card-header">
+            <div class="card-title">🔮 Prediction Input</div>
+            <span class="badge badge-blue" id="model-count-badge">Loading models…</span>
+          </div>
+          <div class="card-body">
+            <div class="form-grid-2">
+
+              <div class="mode-toggle-container" style="grid-column: 1/-1;">
+                <button class="mode-btn active" id="btn-simple" onclick="setMode('simple')">Simple Prediction</button>
+                <button class="mode-btn" id="btn-advanced" onclick="setMode('advanced')">Advanced Features</button>
+              </div>
+
+              <div class="form-group advanced-only">
+                <label class="form-label">Item Identifier</label>
+                <input class="form-input" id="f-itemid" placeholder="e.g. FDA15" value="FDA15" list="item-datalist" onchange="autoFillItemDetails()">
+                <datalist id="item-datalist">
+                  {% for id in item_ids %}<option value="{{ id }}">{% endfor %}
+                </datalist>
+                <div class="form-hint">Optional — first 2 chars = category (FD/NC/DR)</div>
+                <div class="error-message" id="err-itemid" style="display:none"></div>
+              </div>
+              <div class="form-group advanced-only">
+                <label class="form-label">Item Weight (kg) *</label>
+                <input class="form-input" id="f-weight" type="number" step="0.01" value="9.3" min="1" max="25" required>
+                <div class="form-hint">Typical range: 4-21 kg</div>
+                <div class="error-message" id="err-weight" style="display:none"></div>
+              </div>
+
+              <div class="form-group advanced-only">
+                <label class="form-label">Fat Content *</label>
+                <select class="form-select" id="f-fat" required>
+                  <option>Low Fat</option>
+                  <option>Regular</option>
+                  <option>Non-Edible</option>
+                </select>
+              </div>
+              <div class="form-group advanced-only">
+                <label class="form-label">Item Visibility (0–1) *</label>
+                <input class="form-input" id="f-vis" type="number" step="0.001" value="0.066" min="0" max="0.33" required>
+                <div class="form-hint">0 = not displayed, 0.066 = avg, 0.33 = max</div>
+                <div class="error-message" id="err-vis" style="display:none"></div>
+              </div>
+
+              <div class="form-group" style="grid-column:1/-1">
+                <label class="form-label">Item Type *</label>
+                <select class="form-select" id="f-type" required onchange="handleTypeChange()">
+                  <option value="" disabled selected>Select Item Type</option>
+                  {% for t in item_types %}<option>{{ t }}</option>{% endfor %}
+                </select>
+                <div class="form-hint">Select product category</div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">Item MRP (₹) *</label>
+                <input class="form-input" id="f-mrp" type="number" step="0.01" value="249.80" min="1" max="500" required>
+                <div class="form-hint">Maximum Retail Price (₹31-₹267)</div>
+                <div class="error-message" id="err-mrp" style="display:none"></div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Outlet Identifier *</label>
+                <select class="form-select" id="f-outlet" required onchange="autoFillOutletDetails()">
+                  <option value="" disabled selected>Select Outlet</option>
+                  {% for o in outlets %}<option>{{ o }}</option>{% endfor %}
+                </select>
+                <div class="form-hint">Select store location</div>
+              </div>
+
+              <div class="form-group advanced-only">
+                <label class="form-label">Outlet Established *</label>
+                <input class="form-input" id="f-year" type="number" value="1999" min="1985" max="2009" required>
+                <div class="form-hint">Year range: 1985-2009</div>
+                <div class="error-message" id="err-year" style="display:none"></div>
+              </div>
+              <div class="form-group advanced-only">
+                <label class="form-label">Outlet Size *</label>
+                <select class="form-select" id="f-size" required>
+                  <option>Medium</option><option>Small</option><option>High</option>
+                </select>
+              </div>
+
+              <div class="form-group advanced-only">
+                <label class="form-label">Location Type *</label>
+                <select class="form-select" id="f-loc" required>
+                  <option>Tier 1</option><option>Tier 2</option><option>Tier 3</option>
+                </select>
+                <div class="form-hint">City classification</div>
+              </div>
+              <div class="form-group advanced-only">
+                <label class="form-label">Outlet Type *</label>
+                <select class="form-select" id="f-otype" required>
+                  <option>Supermarket Type1</option>
+                  <option>Supermarket Type2</option>
+                  <option>Supermarket Type3</option>
+                  <option>Grocery Store</option>
+                </select>
+              </div>
+
+              <div class="form-group" style="grid-column:1/-1">
+                <label class="form-label">ML Model *</label>
+                <select class="form-select" id="f-model" required>
+                  {% for m in models %}
+                  <option value="{{ m }}" {% if m == best_model %}selected{% endif %}>
+                    {{ m|cut:"_" }}{% if m == best_model %} ⭐ Best{% endif %}
+                  </option>
+                  {% endfor %}
+                </select>
+                <div class="form-hint">Select prediction algorithm</div>
+              </div>
+
+              <div style="grid-column:1/-1">
+                <button class="btn btn-primary" style="width:100%;padding:13px;font-size:15px" onclick="runPrediction()">
+                  ⚡ Generate Prediction
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Result -->
+        <div>
+          <div class="result-box" id="result-box">
+            <div class="result-label">Predicted Sales</div>
+            <div class="result-value" id="res-val">—</div>
+            <div class="result-unit" id="res-unit">Fill form and predict</div>
+          </div>
+
+          <div id="res-meta" style="display:none">
+            <div class="meta-row"><span class="meta-key">Model</span><span class="meta-val" id="rm-model">—</span></div>
+            <div class="meta-row"><span class="meta-key">Revenue</span><span class="meta-val" id="rm-sales">—</span></div>
+            <div class="meta-row"><span class="meta-key">MRP Category</span><span class="meta-val" id="rm-mrp">—</span></div>
+            <div class="meta-row"><span class="meta-key">Outlet Age</span><span class="meta-val" id="rm-age">—</span></div>
+            <div class="meta-row"><span class="meta-key">Model R²</span><span class="meta-val" id="rm-conf">—</span></div>
+            <div class="meta-row"><span class="meta-key">Confidence</span><span class="meta-val" id="rm-confidence">—</span></div>
+            <div class="meta-row"><span class="meta-key">Time</span><span class="meta-val" id="rm-time">—</span></div>
+          </div>
+
+          <div class="card" style="margin-top:16px;display:none" id="comp-card">
+            <div class="card-header"><div class="card-title" style="font-size:13px">📊 vs Benchmarks</div></div>
+            <div class="card-body"><div style="height:200px"><canvas id="compChart"></canvas></div></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── Mode Handling ────────────────────────────────────────────────
+let currentMode = 'simple';
+
+function setMode(mode) {
+  currentMode = mode;
+  const card = document.getElementById('prediction-card');
+  const btnSimple = document.getElementById('btn-simple');
+  const btnAdvanced = document.getElementById('btn-advanced');
+
+  if (mode === 'simple') {
+    card.classList.add('simple-mode');
+    btnSimple.classList.add('active');
+    btnAdvanced.classList.remove('active');
+  } else {
+    card.classList.remove('simple-mode');
+    btnSimple.classList.remove('active');
+    btnAdvanced.classList.add('active');
+  }
+}
+
+// ── Form Validation ──────────────────────────────────────────────
+function validateForm() {
+  let isValid = true;
+  const errors = {};
+
+  document.querySelectorAll('.form-error').forEach(el => el.classList.remove('form-error'));
+  document.querySelectorAll('.error-message').forEach(el => el.style.display = 'none');
+
+  const isAdvanced = currentMode === 'advanced';
+
+  if (isAdvanced) {
+    const weight = parseFloat(document.getElementById('f-weight').value);
+    if (isNaN(weight) || weight < 1 || weight > 25) { errors.weight = 'Weight 1-25kg'; isValid = false; }
+
+    const vis = parseFloat(document.getElementById('f-vis').value);
+    if (isNaN(vis) || vis < 0 || vis > 0.33) { errors.vis = 'Visibility 0-0.33'; isValid = false; }
+
+    const year = parseInt(document.getElementById('f-year').value);
+    if (isNaN(year) || year < 1985 || year > 2009) { errors.year = 'Year 1985-2009'; isValid = false; }
+  }
+
+  const mrp = parseFloat(document.getElementById('f-mrp').value);
+  if (isNaN(mrp) || mrp < 1 || mrp > 500) { errors.mrp = 'MRP ₹1-₹500'; isValid = false; }
+
+  for (const [field, message] of Object.entries(errors)) {
+    const input = document.getElementById(`f-${field}`);
+    const errorEl = document.getElementById(`err-${field}`);
+    if (input) input.classList.add('form-error');
+    if (errorEl) { errorEl.textContent = message; errorEl.style.display = 'block'; }
+  }
+
+  return isValid;
+}
+
+// ── Initialization ───────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function () {
+  const sel = document.getElementById('f-model');
+  if (sel) {
+    Array.from(sel.options).forEach(opt => {
+      let parts = opt.textContent.split(' ⭐');
+      parts[0] = parts[0].replace(/_/g, ' ').trim();
+      opt.textContent = parts.join(' ⭐');
+    });
+    document.getElementById('model-count-badge').textContent = sel.options.length + ' Models Available';
+  }
+  setMode('simple');
+});
+
+// ── Prediction ───────────────────────────────────────────────────
+const CSRFTOKEN = (document.cookie.split(';').map(c => c.trim()).find(c => c.startsWith('csrftoken=')) || '').split('=')[1] || '';
+let compChart;
+
+async function runPrediction() {
+  if (!validateForm()) { toast('Fix errors before predicting', 'error'); return; }
+
+  const btn = document.querySelector('[onclick="runPrediction()"]');
+  const resVal = document.getElementById('res-val');
+  btn.textContent = '⏳ Thinking…'; btn.disabled = true;
+  resVal.classList.add('updating');
+
+  const body = {
+    item_identifier:           document.getElementById('f-itemid').value || 'NA',
+    item_weight:               parseFloat(document.getElementById('f-weight').value) || 12.8,
+    item_fat_content:          document.getElementById('f-fat').value || 'Low Fat',
+    item_visibility:           parseFloat(document.getElementById('f-vis').value) || 0.06,
+    item_type:                 document.getElementById('f-type').value,
+    item_mrp:                  parseFloat(document.getElementById('f-mrp').value),
+    outlet_identifier:         document.getElementById('f-outlet').value,
+    outlet_establishment_year: parseInt(document.getElementById('f-year').value) || 1999,
+    outlet_size:               document.getElementById('f-size').value || 'Medium',
+    outlet_location_type:      document.getElementById('f-loc').value || 'Tier 2',
+    outlet_type:               document.getElementById('f-otype').value || 'Supermarket Type1',
+    model_name:                document.getElementById('f-model').value,
+  };
+
+  try {
+    const r = await fetch('/api/predict/', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRFTOKEN },
+      body:    JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    
+    setTimeout(() => {
+      resVal.classList.remove('updating');
+      showResult(d, body);
+      toast('✓ Forecast Ready', 'success');
+    }, 300);
+  } catch (e) {
+    resVal.classList.remove('updating');
+    toast('Prediction Error: ' + e.message, 'error');
+  }
+  btn.textContent = '⚡ Generate Prediction'; btn.disabled = false;
+}
+
+function showResult(d, body) {
+  const sales = Math.round(d.predicted_sales);
+  document.getElementById('result-box').classList.add('active');
+  document.getElementById('res-val').textContent = '₹' + sales.toLocaleString('en-IN');
+  document.getElementById('res-unit').textContent = 'Projected Revenue';
+
+  document.getElementById('rm-model').textContent = d.model_used || body.model_name.replace(/_/g, ' ');
+  document.getElementById('rm-sales').textContent = '₹' + sales.toLocaleString('en-IN');
+  document.getElementById('rm-mrp').textContent = body.item_mrp > 200 ? 'Premium' : body.item_mrp > 135 ? 'High' : 'Standard';
+  document.getElementById('rm-age').textContent = (2024 - (body.outlet_establishment_year || 1999)) + ' yrs old';
+  document.getElementById('rm-time').textContent = new Date().toLocaleTimeString();
+
+  const r2 = d.model_r2 || 0;
+  const r2El = document.getElementById('rm-conf');
+  r2El.textContent = 'R² = ' + r2.toFixed(4);
+  r2El.className = 'meta-val ' + (r2 >= 0.63 ? 'confidence-high' : r2 >= 0.60 ? 'confidence-med' : 'confidence-low');
+
+  const confEl = document.getElementById('rm-confidence');
+  confEl.textContent = r2 >= 0.63 ? 'High ✓' : r2 >= 0.60 ? 'Medium' : 'Low';
+  confEl.className = 'meta-val ' + (r2 >= 0.63 ? 'confidence-high' : r2 >= 0.60 ? 'confidence-med' : 'confidence-low');
+
+  document.getElementById('res-meta').style.display = 'block';
+  document.getElementById('comp-card').style.display = 'block';
+
+  const bench = { 'Prediction': sales, 'Avg': 3426, 'Grocery': 1571, 'Super3': 5248 };
+  if (compChart) compChart.destroy();
+  compChart = new Chart(document.getElementById('compChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(bench),
+      datasets: [{ data: Object.values(bench), backgroundColor: ['#2563eb', '#6366f1', '#22c55e', '#f59e0b'], borderRadius: 6 }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { 
+        x: { ticks: { font: { family: 'var(--mono)', size: 9 } }, grid: { display: false } },
+        y: { ticks: { font: { family: 'var(--mono)', size: 9 }, callback: v => '₹' + v }, grid: { color: '#f1f5f9' } }
+      }
+    }
+  });
+}
+
+async function autoFillItemDetails() {
+  const id = document.getElementById('f-itemid').value.trim();
+  if (!id) return;
+  try {
+    const r = await fetch(`/api/item-details/${id}/`);
+    const d = await r.json();
+    if (d.item_weight) document.getElementById('f-weight').value = d.item_weight;
+    if (d.item_fat_content) document.getElementById('f-fat').value = d.item_fat_content;
+    if (d.item_type) document.getElementById('f-type').value = d.item_type;
+    if (d.item_mrp) document.getElementById('f-mrp').value = d.item_mrp;
+    toast('✨ Item Synced', 'success');
+  } catch (e) {}
+}
+
+async function autoFillOutletDetails() {
+  const id = document.getElementById('f-outlet').value;
+  if (!id) return;
+  try {
+    const r = await fetch(`/api/store-details/${id}/`);
+    const d = await r.json();
+    if (d.outlet_establishment_year) document.getElementById('f-year').value = d.outlet_establishment_year;
+    if (d.outlet_size) document.getElementById('f-size').value = d.outlet_size;
+    if (d.outlet_location_type) document.getElementById('f-loc').value = d.outlet_location_type;
+    if (d.outlet_type) document.getElementById('f-otype').value = d.outlet_type;
+    toast('🏪 Outlet Synced', 'success');
+  } catch (e) {}
+}
+
+async function handleTypeChange() {
+  if (currentMode !== 'simple') return;
+  const type = document.getElementById('f-type').value;
+  if (!type) return;
+  try {
+    const r = await fetch(`/api/item-type-averages/${encodeURIComponent(type)}/`);
+    const d = await r.json();
+    document.getElementById('f-weight').value = d.item_weight || 12.8;
+    document.getElementById('f-fat').value = 'Low Fat';
+    document.getElementById('f-vis').value = 0.06;
+    if (document.getElementById('f-mrp').value == "249.8") document.getElementById('f-mrp').value = d.item_mrp;
+    toast(`📦 ${type} Averages Applied`, 'success');
+  } catch (e) {}
+}
+</script>
+{% endblock %}

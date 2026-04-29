@@ -1,0 +1,129 @@
+{
+  "shape": [
+    9821,
+    12
+  ],
+  "missing_values": {
+    "Item_Identifier": 0,
+    "Item_Weight": 1609,
+    "Item_Fat_Content": 0,
+    "Item_Visibility": 0,
+    "Item_Type": 0,
+    "Item_MRP": 0,
+    "Outlet_Identifier": 0,
+    "Outlet_Establishment_Year": 0,
+    "Outlet_Size": 1601,
+    "Outlet_Location_Type": 0,
+    "Outlet_Type": 0,
+    "Item_Outlet_Sales": 0
+  },
+  "sales_distribution": {
+    "mean": 3426.17,
+    "median": 3245.41,
+    "std": 1570.17,
+    "min": 453.28,
+    "max": 11847.96
+  },
+  "sales_by_outlet_type": {
+    "Grocery Store": 1570.8,
+    "Supermarket Type1": 3781.19,
+    "Supermarket Type2": 3162.13,
+    "Supermarket Type3": 5248.04
+  },
+  "sales_by_item_type": {
+    "Seafood": 5313.31,
+    "Hard Drinks": 4777.81,
+    "Meat": 4650.44,
+    "Dairy": 4167.1,
+    "Fruits and Vegetables": 3641.63,
+    "Frozen Foods": 3528.33,
+    "Snack Foods": 3440.72,
+    "Breakfast": 3143.35,
+    "Canned": 3032.68,
+    "Soft Drinks": 3004.67,
+    "Household": 2851.62,
+    "Baking Goods": 2799.85,
+    "Starchy Foods": 2694.62,
+    "Breads": 2516.56,
+    "Health and Hygiene": 2497.6,
+    "Others": 2373.76
+  },
+  "sales_by_store": {
+    "mean": {
+      "OUT010": 1427.71,
+      "OUT013": 4377.67,
+      "OUT017": 3916.43,
+      "OUT018": 3162.13,
+      "OUT019": 1713.3,
+      "OUT027": 5248.04,
+      "OUT035": 3444.01,
+      "OUT045": 3517.45,
+      "OUT046": 3508.58,
+      "OUT049": 3933.02
+    },
+    "sum": {
+      "OUT010": 1386310.69,
+      "OUT013": 4272605.36,
+      "OUT017": 3869433.27,
+      "OUT018": 3121021.49,
+      "OUT019": 1670470.09,
+      "OUT027": 5101097.79,
+      "OUT035": 3375126.65,
+      "OUT045": 3538552.03,
+      "OUT046": 3459462.32,
+      "OUT049": 3854362.55
+    },
+    "count": {
+      "OUT010": 971,
+      "OUT013": 976,
+      "OUT017": 988,
+      "OUT018": 987,
+      "OUT019": 975,
+      "OUT027": 972,
+      "OUT035": 980,
+      "OUT045": 1006,
+      "OUT046": 986,
+      "OUT049": 980
+    }
+  },
+  "sales_by_tier": {
+    "Tier 1": 3054.84,
+    "Tier 2": 3625.79,
+    "Tier 3": 3553.77
+  },
+  "sales_by_fat_content": {
+    "Low Fat": 4267.73,
+    "Non-Edible": 2567.76,
+    "Regular": 3220.03
+  },
+  "item_type_counts": {
+    "Hard Drinks": 730,
+    "Breakfast": 684,
+    "Dairy": 676,
+    "Soft Drinks": 674,
+    "Seafood": 646,
+    "Others": 637,
+    "Fruits and Vegetables": 634,
+    "Canned": 613,
+    "Baking Goods": 601,
+    "Breads": 589,
+    "Household": 578,
+    "Health and Hygiene": 577,
+    "Frozen Foods": 560,
+    "Snack Foods": 556,
+    "Starchy Foods": 534,
+    "Meat": 532
+  },
+  "outlet_type_counts": {
+    "Supermarket Type1": 5916,
+    "Grocery Store": 1946,
+    "Supermarket Type2": 987,
+    "Supermarket Type3": 972
+  },
+  "correlation_with_sales": {
+    "Item_MRP": 0.486,
+    "Item_Visibility": 0.0318,
+    "Item_Weight": -0.0033,
+    "Outlet_Establishment_Year": -0.0705
+  }
+}

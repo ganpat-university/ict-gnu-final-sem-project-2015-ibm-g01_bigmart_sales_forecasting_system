@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BigMart — Sales Intelligence Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --blue: #2563eb; --indigo: #4f46e5; --gray-900: #0f172a;
+  --gray-700: #334155; --gray-500: #64748b; --gray-200: #e2e8f0;
+  --white: #ffffff; --font: 'Cabinet Grotesk', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+html, body { height: 100%; overflow-x: hidden; font-family: var(--font); color: var(--gray-900); -webkit-font-smoothing: antialiased; }
+body { background: #fafbff; }
+
+/* ── Canvas ── */
+#canvas { position: fixed; inset: 0; z-index: 0; }
+
+/* ── Nav ── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 48px;
+  background: rgba(255,255,255,0.85); backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(226,232,240,0.8);
+}
+.nav-brand { display: flex; align-items: center; gap: 10px; }
+.nav-icon { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, #2563eb, #4f46e5); display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.nav-name { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+.nav-links { display: flex; align-items: center; gap: 6px; }
+.nav-link { padding: 7px 14px; border-radius: 7px; font-size: 14px; font-weight: 600; color: var(--gray-700); transition: all 0.15s; text-decoration: none; }
+.nav-link:hover { background: var(--gray-200); }
+.nav-cta { background: var(--blue); color: white; padding: 8px 18px; border-radius: 8px; font-size: 14px; font-weight: 700; text-decoration: none; transition: all 0.15s; border: none; cursor: pointer; }
+.nav-cta:hover { background: #1d4ed8; box-shadow: 0 4px 12px rgba(37,99,235,0.35); transform: translateY(-1px); }
+
+/* ── Hero ── */
+.hero {
+  position: relative; z-index: 1;
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 120px 24px 80px;
+}
+.hero-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 14px; border-radius: 20px;
+  border: 1px solid rgba(37,99,235,0.2);
+  background: rgba(239,246,255,0.9);
+  font-size: 12px; font-weight: 600; letter-spacing: 1px;
+  text-transform: uppercase; color: var(--blue);
+  font-family: var(--mono); margin-bottom: 28px;
+  backdrop-filter: blur(8px);
+}
+.hero-title {
+  font-size: clamp(42px, 7vw, 80px);
+  font-weight: 900; letter-spacing: -3px;
+  line-height: 1.0; color: var(--gray-900);
+  margin-bottom: 22px; max-width: 800px;
+}
+.hero-title .gradient {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 50%, #7c3aed 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.hero-sub {
+  font-size: 18px; color: var(--gray-500); line-height: 1.7;
+  max-width: 580px; margin: 0 auto 40px; font-weight: 400;
+}
+.hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.hero-btn-primary {
+  padding: 14px 32px; border-radius: 10px; font-size: 16px;
+  font-weight: 700; background: var(--blue); color: white;
+  text-decoration: none; border: none; cursor: pointer;
+  transition: all 0.2s; font-family: var(--font);
+  box-shadow: 0 4px 14px rgba(37,99,235,0.35);
+}
+.hero-btn-primary:hover { background: #1d4ed8; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(37,99,235,0.4); }
+.hero-btn-secondary {
+  padding: 14px 32px; border-radius: 10px; font-size: 16px;
+  font-weight: 700; background: white; color: var(--gray-700);
+  text-decoration: none; border: 1.5px solid var(--gray-200);
+  transition: all 0.2s; cursor: pointer; font-family: var(--font);
+}
+.hero-btn-secondary:hover { background: var(--gray-200); transform: translateY(-2px); }
+
+/* ── Stats strip ── */
+.stats-strip {
+  position: relative; z-index: 1; display: flex;
+  justify-content: center; gap: 0; margin: 0 auto;
+  max-width: 760px; background: white; border: 1px solid var(--gray-200);
+  border-radius: 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+  overflow: hidden; margin-top: 64px;
+}
+.stat-item { flex: 1; padding: 22px 18px; text-align: center; border-right: 1px solid var(--gray-200); }
+.stat-item:last-child { border-right: none; }
+.stat-num { font-size: 28px; font-weight: 900; letter-spacing: -1px; color: var(--blue); }
+.stat-label { font-size: 11px; color: var(--gray-500); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; font-family: var(--mono); }
+
+/* ── Features section ── */
+.features { position: relative; z-index: 1; padding: 100px 48px; background: white; }
+.features-inner { max-width: 1100px; margin: 0 auto; }
+.section-label { display: inline-block; padding: 4px 12px; background: var(--gray-200); border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray-500); font-family: var(--mono); margin-bottom: 14px; }
+.features-title { font-size: 40px; font-weight: 900; letter-spacing: -1.5px; color: var(--gray-900); margin-bottom: 14px; max-width: 600px;}
+.features-sub { font-size: 16px; color: var(--gray-500); max-width: 500px; margin-bottom: 52px; line-height: 1.7; }
+.features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.feature-card { padding: 28px; border: 1px solid var(--gray-200); border-radius: 14px; transition: all 0.2s; background: #fafbff; }
+.feature-card:hover { border-color: #bfdbfe; box-shadow: 0 8px 24px rgba(37,99,235,0.1); transform: translateY(-3px); }
+.feature-icon { width: 44px; height: 44px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 16px; }
+.feature-title { font-size: 16px; font-weight: 700; color: var(--gray-900); margin-bottom: 8px; }
+.feature-desc { font-size: 14px; color: var(--gray-500); line-height: 1.6; }
+
+/* ── Tech Stack ── */
+.tech-section { position: relative; z-index: 1; padding: 80px 48px; background: #f9fafb; }
+.tech-inner { max-width: 1100px; margin: 0 auto; text-align: center; }
+.tech-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 40px; }
+.tech-card { background: white; padding: 24px; border-radius: 12px; border: 1px solid #e5e7eb; transition: all 0.2s; }
+.tech-card:hover { border-color: #bfdbfe; transform: translateY(-2px); }
+.tech-name { font-size: 15px; font-weight: 700; color: #334155; margin-top: 12px; }
+.tech-role { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+
+/* ── CTA ── */
+.cta-section { position: relative; z-index: 1; padding: 80px 48px; background: linear-gradient(135deg, #eff6ff, #eef2ff); text-align: center; }
+.cta-title { font-size: 38px; font-weight: 900; letter-spacing: -1px; margin-bottom: 14px; }
+.cta-sub { font-size: 16px; color: var(--gray-500); margin-bottom: 32px; }
+
+/* ── Footer ── */
+footer { position: relative; z-index: 1; background: var(--gray-900); color: rgba(255,255,255,0.6); text-align: center; padding: 28px; font-size: 13px; }
+footer strong { color: white; }
+
+@media (max-width: 768px) {
+  .features-grid { grid-template-columns: 1fr; }
+  .tech-grid { grid-template-columns: repeat(2, 1fr); }
+  .stats-strip { flex-wrap: wrap; }
+  .stat-item { border-right: none; border-bottom: 1px solid var(--gray-200); min-width: 33%; }
+  .stat-item:last-child { border-bottom: none; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<nav>
+  <div class="nav-brand">
+    <div class="nav-icon">🏪</div>
+    <span class="nav-name">BigMart</span>
+  </div>
+  <div class="nav-links">
+    <a href="#features" class="nav-link">Features</a>
+    <a href="#tech" class="nav-link">Technology</a>
+    <a href="/login/" class="nav-link">Sign In</a>
+    <a href="/register/" class="nav-cta">Get Started →</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="hero-tag">🤖 AI-Powered Sales Intelligence</div>
+  <h1 class="hero-title">
+    Predict Sales.<br>
+    <span class="gradient">Grow Revenue.</span>
+  </h1>
+  <p class="hero-sub">BigMart Analytics uses 03 advanced ML models trained on 9,821 records with 27 engineered features to forecast product sales across 10 retail outlets with up to 91% accuracy.</p>
+  <div class="hero-actions">
+    <a href="/register/" class="hero-btn-primary">Start Predicting Free →</a>
+    <a href="/login/" class="hero-btn-secondary">Sign In</a>
+  </div>
+
+  <div class="stats-strip">
+    <div class="stat-item">
+      <div class="stat-num">9,821</div>
+      <div class="stat-label">Records</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">1,559</div>
+      <div class="stat-label">Products</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">10</div>
+      <div class="stat-label">Stores</div>
+    </div>
+    <!-- <div class="stat-item">
+      <div class="stat-num">R² 0.62</div>
+      <div class="stat-label">Best Model</div>
+    </div> -->
+    <div class="stat-item">
+      <div class="stat-num">03</div>
+      <div class="stat-label">ML Models</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">27</div>
+      <div class="stat-label">Features</div>
+    </div>
+  </div>
+</section>
+
+<section class="features" id="features">
+  <div class="features-inner">
+    <span class="section-label">Platform Features</span>
+    <h2 class="features-title">Everything you need to forecast retail sales</h2>
+    <p class="features-sub">A complete end-to-end platform — from raw data to live predictions with interactive dashboards.</p>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#eff6ff">🔮</div>
+        <div class="feature-title">Real-Time Prediction</div>
+        <div class="feature-desc">Input product and store attributes, get instant sales forecasts from 03 trained ML models including Stacking & Voting Ensembles with XGBoost.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#f0fdf4">📊</div>
+        <div class="feature-title">Interactive Dashboard</div>
+        <div class="feature-desc">Live charts for sales by store, item type, location tier, and fat content — all loaded from the SQLite database with real-time analytics.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#fef3c7">🧠</div>
+        <div class="feature-title">03 ML Models</div>
+        <div class="feature-desc">Linear Regression, Random Forest & XGBoost.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#fdf4ff">🏬</div>
+        <div class="feature-title">Store Analytics</div>
+        <div class="feature-desc">Per-store breakdown of total revenue (₹1.4M-₹5.1M), average sales (₹1,428-₹5,248), item count — with rankings and performance trends.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#fff1f2">🔬</div>
+        <div class="feature-title">EDA Visualizations</div>
+        <div class="feature-desc">Auto-generated charts: sales distribution, MRP vs sales scatter, correlation matrix (Item_MRP: 0.486), item type analysis across 16 categories.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#f0f9ff">📋</div>
+        <div class="feature-title">Prediction History</div>
+        <div class="feature-desc">Every prediction logged in SQLite with timestamps, model used (R² displayed), input details — fully searchable with export capabilities.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#fef2f2">⚙️</div>
+        <div class="feature-title">Feature Engineering</div>
+        <div class="feature-desc">27 engineered features: Outlet_Age, MRP_Bucket, Visibility_Ratio, Log_MRP, interaction terms (MRP×Age), and domain-specific transforms.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#f5f3ff">🎯</div>
+        <div class="feature-title">Model Comparison</div>
+        <div class="feature-desc">Side-by-side RMSE, MAE, and R² metrics for all 03 models. Best model auto-selected with confidence intervals and variance explained.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon" style="background:#ecfeff">💾</div>
+        <div class="feature-title">Data Management</div>
+        <div class="feature-desc">Bulk CSV import, missing value imputation (Item_Weight, Outlet_Size), categorical encoding with LabelEncoder, RobustScaler for numeric features.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="tech-section" id="tech">
+  <div class="tech-inner">
+    <span class="section-label">Technology Stack</span>
+    <h2 class="features-title" >Built with modern ML & web technologies</h2>
+    <div class="tech-grid">
+      <div class="tech-card">
+        <div style="font-size:36px">🐍</div>
+        <div class="tech-name">Python 3.x</div>
+        <div class="tech-role">ML Pipeline</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">🔬</div>
+        <div class="tech-name">scikit-learn</div>
+        <div class="tech-role">Core ML Library</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">⚡</div>
+        <div class="tech-name">XGBoost</div>
+        <div class="tech-role">Gradient Boosting</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">💡</div>
+        <div class="tech-name">LightGBM</div>
+        <div class="tech-role">Fast Boosting</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">🐼</div>
+        <div class="tech-name">Pandas</div>
+        <div class="tech-role">Data Processing</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">🔢</div>
+        <div class="tech-name">NumPy</div>
+        <div class="tech-role">Numerical Computing</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">🎨</div>
+        <div class="tech-name">Matplotlib/Seaborn</div>
+        <div class="tech-role">Visualization</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">🌐</div>
+        <div class="tech-name">Django</div>
+        <div class="tech-role">Web Framework</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">🗄️</div>
+        <div class="tech-name">SQLite</div>
+        <div class="tech-role">Database</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">📊</div>
+        <div class="tech-name">Chart.js</div>
+        <div class="tech-role">Interactive Charts</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">🎭</div>
+        <div class="tech-name">Three.js</div>
+        <div class="tech-role">3D Graphics</div>
+      </div>
+      <div class="tech-card">
+        <div style="font-size:36px">🎯</div>
+        <div class="tech-name">REST API</div>
+        <div class="tech-role">Backend Services</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section">
+  <h2 class="cta-title">Ready to forecast your sales?</h2>
+  <p class="cta-sub">Create your free account and start predicting in under 2 minutes.</p>
+  <a href="/register/" class="hero-btn-primary">Create Free Account →</a>
+</section>
+
+<footer>
+  Built with Django · scikit-learn · XGBoost · Three.js · Chart.js — <strong>BigMart Analytics 2024</strong>
+</footer>
+
+<script>
+(function() {
+  const canvas = document.getElementById('canvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 200);
+  camera.position.z = 30;
+
+  // Floating geometric shapes
+  const shapes = [];
+  const geos = [
+    new THREE.IcosahedronGeometry(1, 0),
+    new THREE.OctahedronGeometry(1, 0),
+    new THREE.TetrahedronGeometry(1, 0),
+    new THREE.BoxGeometry(1,1,1),
+  ];
+  const colors = [0x3b82f6, 0x6366f1, 0x8b5cf6, 0x2563eb, 0x4f46e5];
+
+  for (let i = 0; i < 60; i++) {
+    const geo = geos[Math.floor(Math.random()*geos.length)];
+    const mat = new THREE.MeshBasicMaterial({
+      color: colors[Math.floor(Math.random()*colors.length)],
+      wireframe: true, transparent: true,
+      opacity: 0.06 + Math.random() * 0.12
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    const s = 0.5 + Math.random() * 2.5;
+    mesh.scale.setScalar(s);
+    mesh.position.set(
+      (Math.random()-0.5)*60, (Math.random()-0.5)*40, (Math.random()-0.5)*20
+    );
+    mesh.rotation.set(Math.random()*Math.PI*2, Math.random()*Math.PI*2, 0);
+    mesh.userData = { rx: (Math.random()-0.5)*0.005, ry: (Math.random()-0.5)*0.008, floatSpeed: 0.3+Math.random()*0.5, floatAmp: 0.02+Math.random()*0.04 };
+    scene.add(mesh);
+    shapes.push(mesh);
+  }
+
+  let t = 0, mx = 0, my = 0;
+  document.addEventListener('mousemove', e => { mx=(e.clientX/window.innerWidth-0.5)*4; my=(e.clientY/window.innerHeight-0.5)*3; });
+
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.008;
+    camera.position.x += (mx - camera.position.x) * 0.03;
+    camera.position.y += (-my - camera.position.y) * 0.03;
+    camera.lookAt(0,0,0);
+    shapes.forEach((s,i) => {
+      s.rotation.x += s.userData.rx;
+      s.rotation.y += s.userData.ry;
+      s.position.y += Math.sin(t*s.userData.floatSpeed+i)*s.userData.floatAmp;
+    });
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>

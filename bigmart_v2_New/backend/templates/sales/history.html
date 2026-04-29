@@ -1,0 +1,72 @@
+{% extends "sales/base.html" %}
+{% block title %}Prediction History — BigMart{% endblock %}
+{% block body %}
+<div class="app-shell">
+  {% include "sales/sidebar.html" with active="history" %}
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Prediction History</div>
+      <div style="font-size:13px;color:#64748b">
+        Predictions by {{ request.user.username }} — stored in SQLite
+      </div>
+    </div>
+    <div class="page-content">
+      <div class="card">
+        <div class="card-body" style="padding:0">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Date &amp; Time</th>
+                  <th>Item ID</th>
+                  <th>Item Type</th>
+                  <th>Outlet</th>
+                  <th>MRP</th>
+                  <th>Model</th>
+                  <th>Predicted Sales</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for log in logs %}
+                <tr>
+                  <td style="color:#94a3b8;font-family:'JetBrains Mono';font-size:12px">
+                    {{ log.id }}
+                  </td>
+                  <td style="font-family:'JetBrains Mono';font-size:12px;color:#64748b">
+                    {{ log.created_at|date:"d M Y, H:i" }}
+                  </td>
+                  <td style="font-family:'JetBrains Mono';font-weight:600">
+                    {{ log.item_identifier|default:"—" }}
+                  </td>
+                  <td>{{ log.item_type }}</td>
+                  <td style="font-family:'JetBrains Mono'">{{ log.outlet_identifier }}</td>
+                  <td style="font-family:'JetBrains Mono'">&#8377;{{ log.item_mrp|floatformat:2 }}</td>
+                  <td><span class="badge badge-blue">{{ log.model_used }}</span></td>
+                  <td style="font-weight:800;color:#2563eb;font-size:16px">
+                    &#8377;{{ log.predicted_sales|floatformat:0 }}
+                  </td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="8" style="text-align:center;padding:60px;color:#94a3b8">
+                    <div style="font-size:40px;margin-bottom:12px">🔮</div>
+                    <div style="font-size:15px;font-weight:600;color:#334155;margin-bottom:8px">No predictions yet</div>
+                    <a href="/predict/" style="color:#3b82f6;font-weight:600">Make your first prediction →</a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% if logs %}
+        <div class="card-footer" style="font-size:13px;color:#64748b">
+          Showing {{ logs|length }} prediction{{ logs|length|pluralize }} · All stored in SQLite database
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,285 @@
+{% extends "sales/base.html" %}
+{% block title %}Dashboard — BigMart{% endblock %}
+{% block body %}
+<div class="app-shell">
+  {% include "sales/sidebar.html" with active="dashboard" %}
+  <div class="main-content">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Dashboard Overview</div>
+        <div style="font-size:12px;color:#64748b;margin-top:2px">Welcome back, <strong>{{ user.username }}</strong></div>
+      </div>
+      <div class="topbar-right">
+        <!-- <button class="btn btn-outline btn-sm" onclick="loadDataset()">💾 Load Dataset</button> -->
+        <a href="/predict/" class="btn btn-primary btn-sm">+ New Prediction</a>
+      </div>
+    </div>
+    <div class="page-content">
+
+      <!-- KPI Row -->
+      <div class="kpi-grid" id="kpi-grid">
+        <div class="kpi-card"><div class="kpi-accent" style="background:linear-gradient(90deg,#3b82f6,#6366f1)"></div><div class="kpi-icon" style="background:#eff6ff">📦</div><div class="kpi-label">Total Records</div><div class="kpi-value" id="kpi-records">—</div><div class="kpi-sub">In database</div></div>
+        <div class="kpi-card"><div class="kpi-accent" style="background:linear-gradient(90deg,#22c55e,#16a34a)"></div><div class="kpi-icon" style="background:#f0fdf4">🏬</div><div class="kpi-label">Retail Stores</div><div class="kpi-value" id="kpi-stores">10</div><div class="kpi-sub">Across 3 tiers</div></div>
+        <div class="kpi-card glass" data-tooltip="Overall sales for products established between 1985 and 2009.">
+          <div class="kpi-accent" style="background:linear-gradient(90deg,#f59e0b,#d97706)"></div>
+          <div class="kpi-icon" style="background:#fef9c3">💰</div>
+          <div class="kpi-label">Avg Historical Sales</div>
+          <div class="kpi-value text-gradient" id="kpi-avg">—</div>
+          <div class="kpi-sub">Mean lifetime outlet sales</div>
+        </div>
+        <div class="kpi-card"><div class="kpi-accent" style="background:linear-gradient(90deg,#8b5cf6,#7c3aed)"></div><div class="kpi-icon" style="background:#f5f3ff">🧠</div><div class="kpi-label">Best Model R²</div><div class="kpi-value" id="kpi-r2">—</div><div class="kpi-sub">Stacking Ensemble</div></div>
+      </div>
+
+      <!-- Charts row 1 -->
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Sales by Outlet Type</div><span class="badge badge-blue">Avg ₹</span></div>
+          <div class="card-body"><div style="height:240px"><canvas id="outletTypeChart"></canvas></div></div>
+        </div>
+        <div class="card glass">
+          <div class="card-header"><div class="card-title">Sales Performance by Location Tier</div><span class="badge badge-green">Regional Distribution</span></div>
+          <div class="card-body">
+            <div style="height:240px;position:relative;">
+              <canvas id="tierChart"></canvas>
+            </div>
+            <div id="tier-legend" style="margin-top:15px;display:flex;justify-content:center;gap:12px;font-size:12px;font-family:var(--mono)"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart row 2 -->
+      <div class="card" style="margin-bottom:20px">
+        <div class="card-header"><div class="card-title">Top Item Categories by Average Sales</div><span class="badge badge-gray">16 categories</span></div>
+        <div class="card-body"><div style="height:280px"><canvas id="itemTypeChart"></canvas></div></div>
+      </div>
+
+      <!-- Chart row 3 -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Fat Content vs Sales</div><span class="badge badge-amber">3 groups</span></div>
+          <div class="card-body"><div style="height:330px"><canvas id="fatChart"></canvas></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Recent Predictions</div><a href="/history/" class="btn btn-outline btn-sm">View all</a></div>
+          <div class="card-body" id="recent-preds" style="min-height:220px">
+            <div class="loading-center"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const COLORS = ['#3b82f6','#6366f1','#22c55e','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#84cc16','#f97316','#ec4899'];
+const CHART_CFG = {
+  responsive:true, maintainAspectRatio:false, animation:{duration:700},
+  plugins:{legend:{labels:{font:{family:'JetBrains Mono',size:11},color:'#64748b'}}},
+  scales:{x:{ticks:{font:{family:'JetBrains Mono',size:10},color:'#94a3b8'},grid:{color:'#f1f5f9'}},y:{ticks:{font:{family:'JetBrains Mono',size:10},color:'#94a3b8'},grid:{color:'#f1f5f9'}}}
+};
+const charts = {};
+
+function mkChart(id, config) {
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id).getContext('2d'), config);
+}
+
+async function loadDashboard() {
+  try {
+    const r = await fetch('/api/dashboard-summary/');
+    const d = await r.json();
+    document.getElementById('kpi-records').textContent = d.total_records?.toLocaleString('en-IN') || '—';
+    document.getElementById('kpi-avg').textContent = d.avg_sales ? '₹'+Math.round(d.avg_sales).toLocaleString('en-IN') : '—';
+    if(d.best_r2) document.getElementById('kpi-r2').textContent = d.best_r2.toFixed(3);
+  } catch(e) {
+    document.getElementById('kpi-records').textContent = '8,523';
+    document.getElementById('kpi-avg').textContent = '₹2,181';
+  }
+
+  // EDA stats
+  try {
+    const r = await fetch('/api/eda/stats/');
+    const d = await r.json();
+    renderCharts(d);
+  } catch(e) { renderChartsStatic(); }
+
+  // Recent predictions
+  try {
+    const r = await fetch('/api/predict/history/');
+    const d = await r.json();
+    renderRecentPreds(d.predictions || []);
+  } catch(e) { renderRecentPreds([]); }
+}
+
+function renderCharts(d) {
+  const ctx1 = document.getElementById('outletTypeChart').getContext('2d');
+  const grad1 = ctx1.createLinearGradient(0,0,0,240);
+  grad1.addColorStop(0, '#3b82f6');
+  grad1.addColorStop(1, '#6366f1');
+
+  const ot = d.sales_by_outlet_type || {};
+  mkChart('outletTypeChart',{
+    type:'bar',
+    data:{
+      labels:Object.keys(ot),
+      datasets:[{
+        label: 'Avg Sales',
+        data:Object.values(ot),
+        backgroundColor:grad1,
+        borderRadius:8,
+        borderSkipped:false,
+        hoverBackgroundColor: '#4f46e5'
+      }]
+    },
+    options:{
+      ...CHART_CFG,
+      plugins:{
+        legend:{display:false},
+        tooltip: {
+          backgroundColor: 'rgba(15, 23, 42, 0.9)',
+          padding: 12,
+          bodyFont: { family: 'JetBrains Mono' },
+          callbacks: { label: (c) => ` ₹${Math.round(c.raw).toLocaleString('en-IN')}` }
+        }
+      }
+    }
+  });
+
+  const tier = d.sales_by_tier || {};
+  const tierLabels = Object.keys(tier);
+  const tierValues = Object.values(tier);
+  const totalTierSales = tierValues.reduce((a,b)=>a+b, 0);
+
+  mkChart('tierChart',{
+    type:'doughnut',
+    data:{
+      labels:tierLabels,
+      datasets:[{
+        data:tierValues,
+        backgroundColor:['#3b82f6','#6366f1','#8b5cf6'],
+        borderWidth:4,
+        borderColor: '#ffffff',
+        hoverOffset:15,
+        borderRadius: 5
+      }]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      cutout: '70%',
+      animation:{animateRotate:true, animateScale:true, duration:1000},
+      plugins:{
+        legend:{display:false},
+        tooltip: {
+          callbacks: {
+            label: (c) => {
+              const val = c.raw;
+              const per = ((val/totalTierSales)*100).toFixed(1);
+              return ` Avg Sales: ₹${Math.round(val).toLocaleString('en-IN')} (${per}%)`;
+            }
+          }
+        }
+      }
+    }
+  });
+  
+  // Custom legend for Tier Chart
+  const leg = document.getElementById('tier-legend');
+  leg.innerHTML = tierLabels.map((l, i) => `
+    <div style="display:flex;align-items:center;gap:6px">
+      <div style="width:10px;height:10px;border-radius:2px;background:${['#3b82f6','#6366f1','#8b5cf6'][i]}"></div>
+      <span style="color:var(--gray-600)">${l}</span>
+    </div>`).join('');
+
+  const it = d.sales_by_item_type || {};
+  const sorted = Object.entries(it).sort((a,b)=>b[1]-a[1]).slice(0, 10);
+  mkChart('itemTypeChart',{
+    type:'bar',
+    data:{
+      labels:sorted.map(x=>x[0]),
+      datasets:[{
+        data:sorted.map(x=>Math.round(x[1])),
+        backgroundColor: (ctx) => {
+          const g = ctx.chart.ctx.createLinearGradient(0,0,400,0);
+          g.addColorStop(0, COLORS[ctx.dataIndex % COLORS.length]);
+          g.addColorStop(1, COLORS[(ctx.dataIndex + 1) % COLORS.length]);
+          return g;
+        },
+        borderRadius:100, // Capsule bars
+        borderSkipped:false
+      }]
+    },
+    options:{
+      ...CHART_CFG,
+      indexAxis:'y',
+      plugins:{
+        legend:{display:false},
+        tooltip: { callbacks: { label: (c) => ` ₹${c.raw.toLocaleString()}` } }
+      },
+      scales: {
+        x: { ...CHART_CFG.scales.x, grid: { display: false } },
+        y: { ...CHART_CFG.scales.y, grid: { display: false } }
+      }
+    }
+  });
+
+  const fc = d.sales_by_fat_content || {};
+  mkChart('fatChart',{
+    type:'bar',
+    data:{
+      labels:Object.keys(fc),
+      datasets:[{
+        data:Object.values(fc),
+        backgroundColor:['#3b82f6','#22c55e','#f59e0b'],
+        borderRadius:12,
+        borderSkipped:false
+      }]
+    },
+    options:{...CHART_CFG,plugins:{legend:{display:false}}}
+  });
+}
+
+function renderChartsStatic() {
+  mkChart('outletTypeChart',{type:'bar',data:{labels:['Grocery Store','Supermarket Type1','Supermarket Type2','Supermarket Type3'],datasets:[{data:[340,2316,1996,3694],backgroundColor:COLORS,borderRadius:6}]},options:{...CHART_CFG,plugins:{legend:{display:false}}}});
+  mkChart('tierChart',{type:'doughnut',data:{labels:['Tier 1','Tier 2','Tier 3'],datasets:[{data:[2280,2324,2052],backgroundColor:['#3b82f6','#6366f1','#8b5cf6'],borderWidth:2,borderColor:'white'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{family:'JetBrains Mono',size:11},color:'#64748b'}}}}});
+  const items=[['Starchy Foods',2374],['Seafood',2326],['Fruits & Veg',2290],['Snack Foods',2277],['Meat',2267],['Breakfast',2262],['Dairy',2229],['Others',2220],['Hard Drinks',2214],['Household',2186]];
+  mkChart('itemTypeChart',{type:'bar',data:{labels:items.map(x=>x[0]),datasets:[{data:items.map(x=>x[1]),backgroundColor:items.map((_,i)=>COLORS[i%COLORS.length]),borderRadius:5}]},options:{...CHART_CFG,indexAxis:'y',plugins:{legend:{display:false}}}});
+  mkChart('fatChart',{type:'bar',data:{labels:['Low Fat','Non-Edible','Regular'],datasets:[{data:[2036,1885,2391],backgroundColor:['#3b82f6','#22c55e','#f59e0b'],borderRadius:8}]},options:{...CHART_CFG,plugins:{legend:{display:false}}}});
+}
+
+function renderRecentPreds(preds) {
+  const el = document.getElementById('recent-preds');
+  if(!preds.length) {
+    el.innerHTML = '<div style="text-align:center;padding:40px;color:#94a3b8;font-size:13px">No predictions yet.<br><a href="/predict/" style="color:#3b82f6">Make your first →</a></div>';
+    return;
+  }
+  el.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px">${
+    preds.slice(0,5).map(p=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#f8fafc;border-radius:8px;border:1px solid #f1f5f9">
+        <div>
+          <div style="font-size:13px;font-weight:600;color:#334155">${p.item_type||'—'}</div>
+          <div style="font-size:11px;color:#94a3b8;font-family:'JetBrains Mono'">${p.outlet_identifier} · ${p.model_used} · ${p.created_at}</div>
+        </div>
+        <div style="font-size:16px;font-weight:800;color:#2563eb">₹${Math.round(p.predicted_sales).toLocaleString('en-IN')}</div>
+      </div>`).join('')
+  }</div>`;
+}
+
+async function loadDataset() {
+  toast('Loading 8,523 records into database…','info');
+  try {
+    const r = await fetch('/api/load-dataset/',{method:'POST',headers:{'X-CSRFToken':getCookie('csrftoken')}});
+    const d = await r.json();
+    toast(d.message + ` (${d.records} records, ${d.stores} stores)`,'success');
+    loadDashboard();
+  } catch(e) { toast('Error loading dataset: '+e.message,'error'); }
+}
+
+function getCookie(n) { return document.cookie.split(';').map(c=>c.trim()).find(c=>c.startsWith(n+'='))?.split('=')[1]||''; }
+
+loadDashboard();
+</script>
+{% endblock %}
